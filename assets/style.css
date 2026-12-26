@@ -204,14 +204,14 @@ summary{list-style:none;display:flex;align-items:center;gap:12px;font-weight:580
 summary::-webkit-details-marker{display:none}
 summary:hover{color:var(--brand)}
 summary .ico{margin-left:auto;color:var(--muted)}
-details[open] .ico:last-child{transform:rotate(45deg)}
+details[open]>summary>.ico:last-child{transform:rotate(45deg)}
 details>.prose,.def{padding:0 5px 14px}
 .quiz{padding:23px;border:1px solid var(--line);border-radius:14px}
 .choices{display:flex;flex-direction:column;gap:10px;margin-top:16px}
 .choices button{justify-content:start;padding:12px 14px;text-align:left;border:1px solid var(--line);border-radius:10px;gap:12px;display:flex}
 .choices span{min-width:0}
 .choices b{font:600 14px/26px "Segoe UI",sans-serif;background:var(--light);text-align:center;width:26px;border-radius:7px;flex:none}
-.choices button:not(:disabled):hover,.choices .good{background:var(--wash);border-color:var(--brand)}
+.choices button:not(:disabled):not(.bad):hover,.choices .good{background:var(--wash);border-color:var(--brand)}
 .choices button.bad{background:var(--warm);border-color:var(--gold)}
 .feedback:not(:empty){margin-top:16px;font-size:15px}
 .feedback strong{display:block;color:var(--brand)}
@@ -479,3 +479,62 @@ body:has(dialog[open]){overflow:hidden}
 .prose code{overflow-wrap:anywhere;white-space:pre-wrap}.prose pre{white-space:pre-wrap;max-width:100%}.prose table{display:block;overflow-x:auto}
 .question-drawing{cursor:zoom-in}.chart-zoom .question-drawing{max-width:none;cursor:auto}
 .reading .paperframe>.question-drawing,.reading .step>.question-drawing{width:100%}
+
+/* Keep the short prediction, the diagram and the end-of-section test connected. */
+.hero .actions{flex-wrap:wrap}
+.hero .review-link{width:fit-content;margin-top:13px;font-size:14px;font-weight:600;color:var(--accent)}
+.warmup{padding:20px 22px;border-radius:14px;background:var(--light);line-height:1.8;margin:22px 0}
+.warmup-title,.warmup-options,.lesson-jumps{display:flex;align-items:center;gap:10px}
+.warmup-title{justify-content:space-between;margin-bottom:9px}
+.warmup-title strong,.warmup-title a,.lesson-jumps button,.case-guide strong{color:var(--accent)}
+.warmup-title strong,.warmup-title a{display:flex;align-items:center;gap:6px}
+.warmup-title a{font-weight:500;font-size:14px;min-width:0;white-space:nowrap;min-height:32px}
+.warmup-title a span{overflow:hidden;text-overflow:ellipsis}
+.warmup-title strong{flex:none}
+.warmup-title a:hover,.lesson-jumps button:hover,.review-link:hover{text-decoration:underline}
+.warmup-options{margin-top:14px;align-items:stretch;flex-wrap:wrap}
+.warmup-options button{border:1px solid var(--line);border-radius:10px;padding:9px 12px;flex:1 1 106px;background:var(--panel);color:var(--title);line-height:1.6;min-height:44px}
+.warmup-options button span{min-width:0}
+.warmup-options button:not(:disabled):not(.missed):hover,.warmup-options [aria-pressed=true]{border-color:var(--brand);color:var(--accent);background:var(--wash)}
+.warmup-options button.missed[aria-pressed=true]{border-color:var(--gold);background:var(--warm);color:var(--gold)}
+.feedback .row,.lab-buttons{flex-wrap:wrap;gap:6px}
+.feedback .row button{white-space:normal}
+.lesson-jumps{display:none}
+.case-guide{margin:12px 0 10px;font-size:15px;line-height:1.75}
+.case-guide strong{margin-right:5px}
+.lab-case{margin-bottom:16px;border-bottom:0}
+.lab-case summary{color:var(--accent);font-size:15px}
+.lab-case .warmup{background:var(--panel);margin:6px 0 20px}
+.medium :is(#warmup,#experiment){scroll-margin-top:96px}
+.reading section:focus,.medium section:focus{outline:none}
+.reader.interactive-zoom{overflow:auto}
+.lab-copy{max-height:60dvh}
+.lab-copy [data-set]{cursor:pointer}
+.lab-copy [data-set]:focus-visible{outline:2px dashed #d26836}
+.copy-result{padding:12px 20px;line-height:1.85;overflow-wrap:anywhere}
+.adjust input[type=range]{min-height:30px}
+.lab-buttons .plain{min-height:40px;padding-inline:6px}
+@media(max-width:1100px){
+ .lesson-jumps{display:flex;flex-wrap:wrap;gap:25px;margin:-14px 0 0}
+ .lesson-jumps button{font-size:14px;min-height:40px}
+ .lesson-jumps+.lesson-block{margin-top:12px}
+}
+@media(max-width:620px){
+ .warmup{padding:14px;margin:18px 0}
+ .warmup-options{gap:8px;margin-top:10px}
+ .warmup-options button{padding:8px;font-size:14px}
+ .warmup-title a,.warmup .feedback{font-size:14px}
+ .warmup-title a span{display:none}
+ .warmup-title a{font-size:13px;gap:4px}
+ .lesson-jumps{margin-top:-8px;justify-content:space-around;gap:8px}
+ .hero .actions>*{min-height:40px}
+ .case-guide{font-size:14px}
+ #s0 .prose :is(td,th){padding:5px 8px}
+ .lab-box .lab-buttons{gap:0}
+ .lab-buttons .plain{font-size:13px}
+}
+@media(max-width:370px){
+ .hero .actions>*{gap:4px;padding:0 9px}
+ .warmup-options button{flex-basis:90px}
+ #s0 .prose :is(td,th){padding:5px}
+}

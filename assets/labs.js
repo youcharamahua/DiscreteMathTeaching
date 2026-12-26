@@ -26,9 +26,13 @@ const boolTopics=[
 boolTopics.forEach((entry,k)=>{
  if(!entry)return
  const [title,head,fn,note]=entry
- lab('1.'+(k+1),title,'点选任意数据行或拖动滑块。绿色代表真，橙色代表假。',[slider('赋值行号',3,k===0?2:1)],v=>{
+ const intro=k===0?'P 表示下雨，Q 表示带伞。点一行检查一次承诺。先读左边两格，再看第六列 P → Q。':'点一行或拖动滑块，先读左边两格，再向右检查结果。'
+ lab('1.'+(k+1),title,intro+' 绿色 T 表示真，橙色 F 表示假。',[slider('行号（从 0 开始）',3,k===0?2:1)],v=>{
   const data=[head,...list(4,i=>fn(!!(i&2),!!(i&1)).map(tf))]
-  return [tab(data,(i,j)=>i===v+1?(data[i][j]==='T'?2:3):0,22,14,516,212,(s,i,j)=>i&&j===0?hot(s,0,i-1,'选择 '+rowNames[i-1]):i?`<g data-set="0,${i-1}">${s}</g>`:s),`**当前输入 ${rowNames[v]}**　${note}`]
+  const left=k===0?['没下雨，没带伞','没下雨，带了伞','下雨，没带伞','下雨，带了伞'][v]:
+   k===1?['无票，未入场','无票，入场','持票，未入场','持票，入场'][v]:`P 为${v&2?'真':'假'}，Q 为${v&1?'真':'假'}`
+  const why=k===0?['没下雨，承诺没有要求带伞，仍为真。','没下雨也可以带伞。承诺为真，但最后一列要求两者一致，所以为假。','下雨时承诺要求带伞。这是唯一的反例，第六列为假。','要求带伞，也确实做到了，所以为真。'][v]:note
+  return [tab(data,(i,j)=>i===v+1?(data[i][j]==='T'?2:3):0,22,14,516,212,(s,i,j)=>i&&j===0?hot(s,0,i-1,'选择 '+rowNames[i-1]):i?`<g data-set="0,${i-1}">${s}</g>`:s),`**${left}**（${rowNames[v]}）\n\n${why}`]
  })
 })
 function normal(v){
@@ -61,7 +65,7 @@ lab('3.1','两个可能世界','滑块各表示一个世界。0 两者都假，1
 })
 lab('3.2','未来窗口','绿色表示灯亮。改变观察起点，在该点之后检查「一直亮」和「会亮」。',[slider('当前时刻',5,2)],k=>{
  const a=[0,1,0,1,0,1,1],b=a.slice(k+1)
- return [rect(69+70*k,52,435-70*k,110,pale)+line(59,109,496,109)+seq(7,i=>dot(60+70*i,109,17,bit(a[i]))+txt(60+70*i,109,i,white)+txt(60+70*i,187,i===k?'现在':a[i]?'亮':'灭'))+txt(280,27,'只检查高亮时间窗内的记录'),`窗口里 G 的结果为 **${tf(b.every(Boolean))}**，F 的结果为 **${tf(b.some(Boolean))}**。`]
+ return [rect(89+70*k,52,415-70*k,110,pale)+line(59,109,496,109)+seq(7,i=>dot(60+70*i,109,17,bit(a[i]))+txt(60+70*i,109,i,white)+txt(60+70*i,187,i===k?'现在':a[i]?'亮':'灭'))+txt(280,27,'只检查高亮时间窗内的记录'),`一直亮（G）为 **${b.every(Boolean)?'真':'假'}**，至少亮过一次（F）为 **${b.some(Boolean)?'真':'假'}**。`]
 })
 const tv=[
  ['TFUFFUUFU'.replace('FFU','FFF'),'TTTTFUTUU','TFUTTTTUU','TFUFTUUUU'],

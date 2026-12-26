@@ -2,7 +2,15 @@
 
 [在线学习](https://youcharamahua.github.io/DiscreteMathTeaching/) · [进入题库](https://youcharamahua.github.io/DiscreteMathTeaching/#work) · [做一个实验](https://youcharamahua.github.io/DiscreteMathTeaching/#lab/14.1) · [公式速览](https://youcharamahua.github.io/DiscreteMathTeaching/#formula)
 
-配合陈莉、刘晓霞编著的《离散数学》第 2 版独立编写。全站按书中的章节、印刷页码和章末题号组织，包含 **15 章、67 个学习单元、67 个互动实验、67 道随堂自测、193 条分节术语和 484 个章末题号**。每节都有例子、适用条件和容易出错的地方。
+配合陈莉、刘晓霞编著的《离散数学》第 2 版独立编写。全站按书中的章节、印刷页码和章末题号组织，包含 **15 章、67 个学习单元、67 道入门题、67 个互动实验、67 道随堂自测、193 条分节术语和 484 个章末题号**。每节都有例子、适用条件和容易出错的地方。
+
+## 第一次来，先试一题
+
+1. 打开 [1.1 命题及联结词](https://youcharamahua.github.io/DiscreteMathTeaching/#learn/1.1)，判断「如果下雨，就带伞」在哪一天没有兑现。选一个答案后就能看到原因。
+2. 点「用这组条件做实验」，真值表会选中题里的情形。先看左边两列的天气和行动，再看第六列的承诺。点最下面一行，试着解释为什么结果变了。
+3. 点「回看概念」查符号的读法，再看借书登记的例子。做完 [本节自测](https://youcharamahua.github.io/DiscreteMathTeaching/#learn/1.1/quiz)，可以标记学完进入 1.2，或到 [1-4](https://youcharamahua.github.io/DiscreteMathTeaching/#task/1-4) 练习辨认命题。只有手动标记才会增加学习进度。
+
+后面每节也可以这样学。遇到陌生概念，点入门题旁的「补基础」回看先修小节。入门题和自测分别记录最近一次作答，答错后可从首页或 [收藏与笔记](https://youcharamahua.github.io/DiscreteMathTeaching/#saved) 回到原题，答对后自动移出待复习列表。
 
 ![桌面首页，右侧的布尔格展示集合由空集逐步变成全集](docs/home.png)
 
@@ -18,13 +26,13 @@
 
 ## 阅读与练习
 
-用 **Ctrl + K**、**⌘ + K** 或 **/** 搜索术语、公式和题号。试试输入 `12-38` 跳到网格最短路。先点“给我提示”，再展开知识依据和每个推导步骤。结尾提供答案、核对方式和相关讲义。题库支持按章、标签及掌握状态筛选，也能从筛选结果中随机抽题。
+用 **Ctrl + K**、**⌘ + K** 或 **/** 搜索术语、公式和题号。用小数点查小节（如 `5.2`），用短横线查题号（如 `12-38` 网格最短路）。先点“给我提示”，再展开知识依据和每个推导步骤。结尾提供答案、核对方式和相关讲义。题库支持按章、标签及掌握状态筛选，也能从筛选结果中随机抽题。
 
-图表可以点开缩放。较长公式可以横向滚动，带放大提示的公式可以点开单看。页顶可切换组合数的括号与 C 写法。分数采用上下排列，商集和商群等代数记号保留斜线。
+图表可以点开缩放。在 [关系矩阵](https://youcharamahua.github.io/DiscreteMathTeaching/#lab/5.2) 等支持点选的实验里，放大后仍能操作，关掉放大窗也会保留这次更改。较长公式可以横向滚动，带放大提示的公式可以点开单看。页顶可切换组合数的括号与 C 写法。分数采用上下排列，商集和商群等代数记号保留斜线。
 
 <p align="center">
   <img src="docs/exercise.png" alt="二十五点网格最短路习题" width="69%">
-  <img src="docs/mobile.png" alt="手机上的子集包含关系实验" width="25%">
+  <img src="docs/mobile.png" alt="手机上的第一课与答题反馈" width="25%">
 </p>
 
 ## 内容索引
@@ -57,10 +65,11 @@
 
 网页使用静态 HTML、CSS、JavaScript 与本地字体，适合直接部署到 GitHub Pages。讲义和题库在 `data/`，实验、关系矩阵和题图分别在 `assets/labs.js`、`assets/relations.js` 与 `assets/diagrams.js`。
 
-以下测试用于维护，不影响日常浏览。第一项使用 Node.js 检查章节、题号、知识点引用、KaTeX 与实验的参数边界。第二项需要已有的 Python、Playwright 与 Chrome，遍历桌面和手机宽度下的讲义、题解及关键交互。
+入门题、先修关系、实验参数和读图提示在 `data/first-steps.js`。以下测试用于维护，不影响日常浏览。第一项使用 Node.js 检查章节、题号、知识点引用、KaTeX 与实验参数。后两项需要已有的 Python、Playwright 与 Chrome，分别验证第一课、错题回练、图表联动及全部 67 组入门题参数，以及桌面和手机宽度下的讲义、题解及关键交互。
 
 ```sh
 node tests/verify.cjs
+python tests/first_steps.py 1420 390 320
 python tests/check_ui.py 1420 390 320
 ```
 

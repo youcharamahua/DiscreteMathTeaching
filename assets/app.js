@@ -72,7 +72,7 @@ const prose=(s)=>`<div class="prose">${md(s,true)}</div>`
 const pageEnds={"10-2":242,"10-13":243,"11-39":273,"12-14":304,"12-24":305,"13-2":316,"13-3":316,"13-4":316,"13-7":317,"13-8":317,"14-28":336,"15-4":344,"15-12":346}
 const taskGroups=Object.keys(HW).map(Number)
 const stateKey='discrete-notebook-2e-v1'
-let state={learned:[],done:[],review:[],stars:[],notes:{},last:'',quiz:{},layout:'grid',large:false}
+let state={learned:[],done:[],review:[],stars:[],notes:{},last:'',quiz:{},warmups:{},layout:'grid',large:false}
 try{Object.assign(state,JSON.parse(localStorage.getItem(stateKey)||'{}'))}catch{}
 let active='',arg='',current=null,openChapter=0,group=0,taskFilter='all',tagFilter='',termCh=0,flashMode=false,flashIndex=0
 const side=$('#sidebar'),topbar=$('#top'),main=$('#content'),overlay=$('#overlay')
@@ -115,15 +115,17 @@ function chapterCards(){
 }
 function home(){
  let last=byID(state.last),target=last||lessons[0]
- if(last&&state.learned.includes(last.id))target=mainLessons.slice(mainLessons.indexOf(last)+1).find(l=>!state.learned.includes(l.id))||last
+ if(last&&state.learned.includes(last.id))target=mainLessons.slice(mainLessons.indexOf(last)+1).find(l=>!state.learned.includes(l.id))||mainLessons.find(l=>!state.learned.includes(l.id))||last
+ const reviewCount=lessons.filter(l=>state.quiz[l.id]===false||state.warmups[l.id]===false).length
  main.innerHTML=`<section class="hero">
  <div class="paper"></div><canvas id="bell" aria-label="布尔格图，节点代表子集，沿边向上增加一个元素"></canvas>
  <div class="hero-body"><div class="edition"><b></b> 陈莉、刘晓霞 编著 <i></i> 第 2 版</div>
  <h1>离散数学</h1>
- <p>${last?'接着学 '+target.code+'　'+esc(target.title):'从一个命题出发，读懂集合、代数与图。'}</p>
- <div class="actions"><a class="primary" href="${target?.url}">${last?'继续学习':'开始学习'} ${icons('arrow-right',18)}</a>
- <button class="outline" data-act="random">${icons('shuffle',17)} 随机练习</button></div></div>
- <button class="change" data-act="surface" title="切换布尔格维数" aria-label="切换布尔格维数">${icons('rotate-cw',17)}</button></section>
+ <p>${last?'接着学 '+target.code+'　'+esc(target.title):'「如果下雨就带伞」，怎样算违约？'}</p>
+ <div class="actions"><a class="primary" href="${target.url}">${last?'继续学习':'零基础第一课'} ${icons('arrow-right',18)}</a>
+ <button class="outline" data-act="random">${icons('shuffle',17)} 全书抽题</button></div>
+ ${reviewCount?`<a class="review-link" href="#saved">${icons('rotate-ccw',15)} ${reviewCount} 节有错题，去重练</a>`:''}</div>
+ <button class="change" data-act="surface" title="改变元素个数，看看有多少种选法" aria-label="改变布尔格的元素个数">${icons('rotate-cw',17)}</button></section>
  <section class="collection"><div class="collection-head"><h2>章节导览</h2><div class="layouts">${button('grid','layout-grid','网格视图',state.layout==='grid'?'selected':'')+button('list','list','列表视图',state.layout==='list'?'selected':'')}</div></div>
  <div class="group">${groups.map((s,i)=>`<button data-group="${i}" class="${i===group?'selected':''}">${s}</button>`).join('')}</div>
  <div id="gallery">${chapterCards()}</div></section>
@@ -138,40 +140,109 @@ function crumb(items){
 function handy(l){
  return `<div class="handy"><button data-page="${l.page}" class="plain">${icons('book-open',16)} 教材第 ${l.page}${pageEnds[l.id]?'–'+pageEnds[l.id]:''} 页</button>${button('star','bookmark',state.stars.includes(l.url)?'已收藏':'收藏',state.stars.includes(l.url)?'bare starred':'bare')+button('note','square-pen',state.notes[l.url]?'查看笔记':'写笔记',state.notes[l.url]?'bare starred':'bare')}</div>`
 }
+function jumpTo(id){
+ const section=document.getElementById(id)
+ if(!section)return
+ section.tabIndex=-1
+ section.focus({preventScroll:true})
+ section.scrollIntoView({block:'start'})
+}
+function firstStep(id){
+ const [prior,question,options]=FIRST_STEPS[id],prereq=byID(prior)
+ return `<section class="warmup" id="warmup" data-id="${id}">
+ <div class="warmup-title"><strong>${icons('pencil-line',17)} 先试一题</strong>${prereq?`<a href="${prereq.url}" title="${esc(prereq.title)}">补基础 · ${prereq.code} <span>${esc(prereq.title)}</span>${icons('arrow-up-right',14)}</a>`:''}</div>
+ ${prose(question)}
+ <div class="warmup-options">${options.map((s,i)=>`<button data-try="${i}" aria-pressed="false"><span>${md(s)}</span></button>`).join('')}</div>
+ <div class="feedback" aria-live="polite"></div></section>`
+}
+function tryStep(b){
+ const box=b.closest('.warmup'),id=box.dataset.id
+ const [,,,correct,why]=FIRST_STEPS[id],yes=Number(b.dataset.try)===correct
+ for(const option of box.querySelectorAll('[data-try]')){
+  option.setAttribute('aria-pressed',String(b===option))
+  option.classList.toggle('missed',!yes&&b===option)
+  option.disabled=yes
+ }
+ const feedback=box.querySelector('.feedback')
+ feedback.innerHTML=`<strong class="${yes?'':'wrong'}">${yes?'答对了':'再选一次'}</strong>${md(why)}
+ <div class="row">${button('load-case','flask-conical','用这组条件做实验','outline',true)}
+ ${yes?button('redo-case','rotate-ccw','重做','plain',true):''}</div>`
+ state.warmups[id]=yes
+ persist()
+ if(feedback.getBoundingClientRect().bottom>innerHeight-12)feedback.scrollIntoView({block:'nearest'})
+}
 function labBlock(id){
  const x=LAB[id]
  if(!x)return ''
  return `<section class="lab-box" id="experiment" data-lab="${id}"><div class="lab-title">${icons('flask-conical')} 互动实验 <span>·</span> ${md(x.title)}</div><p>${md(x.intro)}</p>
+ <div class="case-guide" hidden></div>
  <div class="graph" title="放大图表"></div>
  <button data-act="graph-zoom" class="graph-zoom plain">${icons('zoom-in',15)} 放大图表</button>
  <div class="adjust">${x.controls.map(([label,min,max,step,start],i)=>`<label><span>${md(label)}<output>${start}</output></span><input type="range" name="param${i}" min="${min}" max="${max}" step="${step}" value="${start}"></label>`).join('')}</div>
  <div class="lab-result" aria-live="polite"></div>
- <div class="lab-buttons">${button('reset-lab','rotate-ccw','重置','plain',true)}${x.action?button('run-lab','refresh-cw',x.action,'outline',true):''}</div></section>`
+ <div class="lab-buttons">${button('reset-lab','rotate-ccw','重置','plain',true)}
+ ${active==='learn'?'<button class="plain" data-jump="s0">回看概念</button><button class="plain" data-jump="example">看例题</button>':''}
+ ${x.action?button('run-lab','refresh-cw',x.action,'outline',true):''}</div></section>`
 }
 function runLab(){
  const el=$('[data-lab]')
  if(!el)return
  const lab=LAB[el.dataset.lab], inputs=$$('.adjust input')
  let seed=1
+ function bindChart(container){
+  container.querySelectorAll('[data-set]').forEach((node,index)=>{
+   function set(e){
+    e.stopPropagation()
+    const [i,v]=node.dataset.set.split(',')
+    inputs[i].value=v
+    update()
+    container.querySelectorAll('[data-set]')[index]?.focus({preventScroll:true})
+   }
+   node.onclick=set
+   node.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();set(e)}}
+  })
+ }
+ function syncZoom(){
+  const copy=overlay.querySelector('.lab-copy')
+  if(!overlay.open||!copy)return
+  copy.innerHTML=el.querySelector('.graph').innerHTML
+  overlay.querySelector('.copy-result').innerHTML=el.querySelector('.lab-result').innerHTML
+  bindChart(copy)
+  resizeScan()
+ }
  function update(){
   const values=inputs.map((t,i)=>{t.previousElementSibling.querySelector('output').value=t.value;return Number(t.value)})
   let [svg,txt]=lab.draw(...values,seed)
   el.querySelector('.graph').innerHTML=`<svg viewBox="0 0 560 240" role="group" aria-label="${esc(lab.title)}" style="font-size:14px;fill:#244542">${svg}</svg>`
 
   el.querySelector('.lab-result').innerHTML=md(txt,true)
-  el.querySelectorAll('[data-set]').forEach((node,index)=>{
-   function set(e){e.stopPropagation();const [i,v]=node.dataset.set.split(',');inputs[i].value=v;update();el.querySelectorAll('[data-set]')[index]?.focus({preventScroll:true})}
-   node.onclick=set; node.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();set(e)}}
-  })
+  bindChart(el)
+  syncZoom()
+ }
+ el.querySelector('[data-act="graph-zoom"]').onclick=()=>{
+  zoom=1
+  pop(`<div class="readbar"><strong>查看图表</strong>${button('out','zoom-out','缩小','bare')+button('in','zoom-in','放大','bare')+closeBtn()}</div>
+  <div class="imagewrap chart-zoom lab-copy"></div><div class="copy-result" aria-live="polite"></div>`,'reader crop interactive-zoom')
+  syncZoom()
  }
  inputs.forEach(t=>t.oninput=update)
  if(lab.action)el.querySelector('[data-act="run-lab"]').onclick=()=>{seed++;update()}
- el.querySelector('[data-act="reset-lab"]').onclick=()=>{seed=1;inputs.forEach((t,i)=>t.value=lab.controls[i][4]);update()}
+ el.querySelector('[data-act="reset-lab"]').onclick=()=>{seed=1;el.querySelector('.case-guide').hidden=true;inputs.forEach((t,i)=>t.value=lab.controls[i][4]);update()}
  update()
 }
-function quiz(l){
+function loadCase(){
+ const [,,,,,values,guide]=FIRST_STEPS[current.id]
+ const sliders=$$('.adjust input')
+ sliders.forEach((input,i)=>input.value=values[i])
+ sliders[0].dispatchEvent(new Event('input'))
+ const cue=$('.case-guide')
+ cue.innerHTML=`<strong>从入门题出发</strong> ${md(guide)}`
+ cue.hidden=false
+ jumpTo('experiment')
+}
+function quiz(l,random=false){
  const [q,options]=l.quiz
- return `<section class="quiz" id="quiz" data-ref="${l.id}"><div class="subhead">${icons('circle-help',20)} 随堂自测</div>
+ return `<section class="quiz" id="${random?'practice-quiz':'quiz'}" data-ref="${l.id}"><div class="subhead">${icons('circle-help',20)} 随堂自测</div>
  ${prose(q)}<div class="choices">${options.map((s,i)=>`<button data-choice="${i}"><b>${'ABCD'[i]}</b><span>${md(s)}</span></button>`).join('')}</div>
  <div class="feedback" aria-live="polite"></div></section>`
 }
@@ -180,13 +251,18 @@ function quizChoose(b){
  q.querySelectorAll('.choices button').forEach(t=>t.classList.remove('bad'))
  b.classList.add(yes?'good':'bad')
  if(yes)q.querySelectorAll('.choices button').forEach(t=>t.disabled=true)
- q.querySelector('.feedback').innerHTML=(yes?'<strong>答对了</strong>':'<strong class="wrong">再想想</strong>')+md(l.quiz[3])+`<div class="row">${button('retry','rotate-ccw','重新作答','plain',true)}${overlay.open?button('random','shuffle','下一题','plain',true):''}</div>`
+ const next=lessons[lessons.indexOf(l)+1],marked=state.learned.includes(l.id)
+ const extra=l.id==='1.1'?'<a class="outline" href="#task/1-4">练一练 · 辨认命题</a>':''
+ const action=yes?button('advance','arrow-right',(marked?'':'标记学完，')+(next?'去 '+next.code:'回到总览'),'primary',true)+extra:'<button class="outline" data-jump="example">回看例题</button>'
+ const feedback=q.querySelector('.feedback')
+ feedback.innerHTML=(yes?'<strong>答对了</strong>':'<strong class="wrong">再想想</strong>')+md(l.quiz[3])+`<div class="row">${overlay.open?'':action}${button('retry','rotate-ccw','重新作答','plain',true)}</div>`
+ if(!overlay.open&&feedback.getBoundingClientRect().bottom>innerHeight-12)feedback.scrollIntoView({block:'nearest'})
  state.quiz[l.id]=yes;persist()
 }
 function smallTask(t){
  return `<a href="${t.url}" class="item"><span class="seq">${t.ch} · ${pad(t.n)}</span><div><strong>${esc(t.title)}</strong><small>${t.tags.map(x=>md(x)).join('　')}</small></div>${state.done.includes(t.id)?icons('circle-check'):state.review.includes(t.id)?icons('rotate-ccw'):icons('chevron-right',17)}</a>`
 }
-const shortLesson=l=>`<a class="item" href="${l.url}"><b class="seq">${l.code}</b><div>${l.title}<small>${names[l.ch]} · 第 ${l.page} 页</small></div>${icons('chevron-right',17)}</a>`
+const shortLesson=(l,anchor='')=>`<a class="item" href="${l.url}${anchor}"><b class="seq">${l.code}</b><div>${l.title}<small>${names[l.ch]} · 第 ${l.page} 页</small></div>${icons('chevron-right',17)}</a>`
 function pager(arr,cur,task=false){
  let i=arr.indexOf(cur),prev=arr[i-1],next=arr[i+1],done=state[task?'done':'learned'].includes(cur.id)
  return `<div class="pager"><div class="finish"><button class="${done?'outline':'primary'}" data-act="finish">${icons(done?'circle-check':'check')} ${task?(done?'已掌握':'标记已掌握'):(done?'已学完':'标记学完')}</button>${task?button('review','rotate-ccw',state.review.includes(cur.id)?'取消再练':'稍后再练','outline',true):''}</div><div class="directions">
@@ -198,12 +274,14 @@ function renderLearn(l){
  let toc=parts.map(([h],i)=>['s'+i,h])
  const labAfter=0
  if(LAB[l.id])toc.splice(labAfter+1,0,['experiment','互动实验'])
+ toc.unshift(['warmup','先试一题'])
  toc.push(['example','例题拆解'],['gloss','本节术语'],['quiz','随堂自测'])
  if(related.length)toc.push(['attached','关联习题'])
  main.innerHTML=crumb([[null,chText(l.ch)+(' · '+names[l.ch])],[null,l.title]])+`
  <div class="reading"><article><div class="chapter-meta"><span>${l.code}</span>${handy(l)}</div>
  <h1>${esc(l.title)}</h1><div class="lead">${md(l.lead)}</div>
-
+ ${firstStep(l.id)}
+ <nav class="lesson-jumps" aria-label="本节直达"><button data-jump="experiment">做实验</button><button data-jump="example">看例题</button><button data-jump="quiz">做自测</button></nav>
  ${parts.map(([h,x],i)=>`<section class="lesson-block" id="s${i}"><h2>${md(h)}</h2>${prose(x)}</section>${i===labAfter?labBlock(l.id):''}`).join('')}
  <section class="example" id="example"><div class="subhead">${icons('pencil-line')} 例题拆解</div>${prose(l.example)}</section>
  <section class="tip"><div class="subhead">${icons('lightbulb')} 容易忽略的地方</div>${prose(l.tip)}</section>
@@ -274,7 +352,9 @@ function labHome(){
 }
 function labPage(l){
  const next=labs[(labs.indexOf(l)+1)%labs.length]
- main.innerHTML=crumb([['#labs','互动实验'],['',l.code+' '+l.title]])+`<div class="medium">${labBlock(l.id)}
+ main.innerHTML=crumb([['#labs','互动实验'],['',l.code+' '+l.title]])+`<div class="medium">
+ <details class="lab-case"><summary>不知道看哪里？先试一道入门题 ${icons('plus',16)}</summary>${firstStep(l.id)}</details>
+ ${labBlock(l.id)}
  <div class="directions"><a href="${l.url}">${icons('book-open')} 回到讲义<small>${l.title}</small></a><a href="#lab/${next.id}">下一个实验 ${icons('arrow-right')}<small>${md(LAB[next.id].title)}</small></a></div></div>`
  runLab()
 }
@@ -302,13 +382,14 @@ function termResults(){
 }
 function saved(){
  let list=[...lessons,...tasks].filter(x=>state.stars.includes(x.url)||state.notes[x.url])
- let mistakes=lessons.filter(l=>state.quiz[l.id]===false)
- main.innerHTML=intro('收藏与笔记','记录保存在当前浏览器，可随时回到对应的章节或习题。')+
- (mistakes.length?`<section class="panel"><h2>待复习的随堂自测</h2>${mistakes.map(shortLesson).join('')}</section>`:'')+
+ let mistakes=lessons.filter(l=>state.quiz[l.id]===false),missed=lessons.filter(l=>state.warmups[l.id]===false)
+ main.innerHTML=intro('收藏与笔记','记录保存在当前浏览器。选错的题会列在这里，重新答对后移出。')+
+ (missed.length?`<section class="panel"><h2>待复习的入门题</h2>${missed.map(l=>shortLesson(l,'/warmup')).join('')}</section>`:'')+
+ (mistakes.length?`<section class="panel"><h2>待复习的随堂自测</h2>${mistakes.map(l=>shortLesson(l,'/quiz')).join('')}</section>`:'')+
  (list.length?list.map(x=>`<section class="panel saved">${x.n?smallTask(x):shortLesson(x)}${state.notes[x.url]?prose(state.notes[x.url]):''}${state.stars.includes(x.url)?'<small>已收藏</small>':''}</section>`).join(''):empty('在讲义或习题里点收藏图标，或者写下你的第一篇笔记。','learn/1.1','阅读讲义'))
 }
 const searchItems=[
- ...lessons.map(l=>[l.url,l.code+' '+l.title,names[l.ch],l.lead+JSON.stringify(l.parts)+JSON.stringify(l.models||[])+l.example,'book-open']),
+ ...lessons.map(l=>[l.url,l.code+' '+l.title,names[l.ch],l.lead+JSON.stringify(l.parts)+JSON.stringify(l.models||[])+l.example+FIRST_STEPS[l.id][1],'book-open']),
  ...tasks.map(t=>[t.url,number(t.ch)+' 第'+t.n+'题 · '+t.title,t.tags.join('、'),t.id+' '+t.ch+'.'+t.n+' '+t.law+t.idea+t.question+t.answer,'notebook-pen']),
  ...FORMULAS.map(([id,name,eq,use],i)=>['#formula/'+i,name,'公式 · '+id+' '+byID(id).title,eq+use,'sigma']),
  ...terms.map((t,i)=>[t.l.url+'/t'+i,t.term,t.l.code+' '+t.l.title,t.def,'book-a']),
@@ -320,6 +401,7 @@ function searchResult(){
   const label=norm(title)
   let score=!value?Number(!url.startsWith('#learn')):label===value?10:label.includes(value)?8:norm(desc).includes(value)?5:norm(text).includes(value)?2:0
   if(url.startsWith('#task')&&[url.slice(6),url.slice(6).replace('-','.'),'第'+url.split('-')[1]+'题',url.split('-')[1]].includes(value))score=11
+  if(url==='#learn/'+value)score=12
   return {score,html:()=>`<a class="item" href="${url}">${icons(ic)}<div>${md(title)}<small>${md(desc)}</small></div>${icons('arrow-up-right',16)}</a>`}
  }).filter(x=>x.score).sort((a,b)=>b.score-a.score)
  list.innerHTML=value?(hit.length?`<small>找到 ${hit.length} 条${hit.length>60?'，显示前 60 条':''}</small>`+hit.slice(0,60).map(x=>x.html()).join(''):'<p>没找到相关内容。可以试试“等价关系”或“3-1”。</p>'):'<small>快速前往</small>'+['等价关系','哈密顿图','德摩根','第一章 第1题','3-1','理想'].map(x=>`<button class="tag" data-query="${x}">${x}</button>`).join('')
@@ -331,7 +413,7 @@ function pop(html,mode='normal'){
 }
 const closeBtn=()=>button('close','x','关闭','bare')
 function search(){
- pop(`<div class="searchline">${icons('search',21)}<input type="search" id="query" placeholder="搜索概念、公式或题号，例如 3-1" aria-label="全站搜索">${closeBtn()}</div><div id="results"></div>`,'searchbox')
+ pop(`<div class="searchline">${icons('search',21)}<input type="search" id="query" placeholder="搜概念、章节 3.1 或习题 3-1" aria-label="全站搜索">${closeBtn()}</div><div id="results"></div>`,'searchbox')
  $('#query').focus();$('#query').oninput=searchResult;searchResult()
 }
 let readerPage=1,zoom=1,bookURL='',offset=8
@@ -391,7 +473,7 @@ let recentQuiz=''
 function randomQuiz(){
  const pool=mainLessons.filter(l=>l.id!==recentQuiz)
  const l=pool[Math.floor(Math.random()*pool.length)];recentQuiz=l.id
- pop(`<div class="dialog-title"><strong>随机练习 · ${chText(l.ch)}</strong>${closeBtn()}</div>${quiz(l)}<div class="footnote">${topicLink(l.id)}${button('random','shuffle','换一道','plain',true)}</div>`,'random')
+ pop(`<div class="dialog-title"><strong>随机练习 · ${chText(l.ch)}</strong>${closeBtn()}</div>${quiz(l,true)}<div class="footnote">${topicLink(l.id)}${button('random','shuffle','换一道','plain',true)}</div>`,'random')
 }
 function route(){
  if(overlay.open)overlay.close()
@@ -432,6 +514,7 @@ function route(){
  }
  if(active==='formula'&&arg!==undefined)$('#f-'+Number(arg))?.scrollIntoView({block:'center'})
  const fragment=location.hash.split('/')[2]
+ if(active==='learn'&&['quiz','warmup','experiment','example'].includes(fragment))jumpTo(fragment)
  if(active==='learn'&&fragment?.startsWith('t')){
   const t=terms[Number(fragment.slice(1))]
   if(t?.l===current){
@@ -473,9 +556,10 @@ function click(e){
  }
  if(d.ch){openChapter=openChapter===+d.ch?0:+d.ch;sidebar();if(openChapter)document.querySelector('.children')?.scrollIntoView({block:'nearest'});return}
  if(d.combo){setCombination(d.combo==='C');return}
+ if(d.try!==undefined){tryStep(b);return}
  if(d.choice!==undefined){quizChoose(b);return}
  if(d.tag){tagFilter=d.tag;taskFilter='all';goto('#work/0');return}
- if(d.jump){document.getElementById(d.jump).scrollIntoView({behavior:'smooth'});return}
+ if(d.jump){jumpTo(d.jump);return}
  if(d.page){zoom=1;reader(d.page);return}
  if(d.query){$('#query').value=d.query;searchResult();$('#query').focus();return}
  if(d.group!==undefined){
@@ -487,19 +571,11 @@ function click(e){
  case 'grid':case 'list':
   state.layout=act;persist();$$('.layouts button').forEach(x=>x.classList.toggle('selected',x===b));$('#gallery').innerHTML=chapterCards();break
  case 'surface':{
-  let val=surfaceValues[++surfaceIndex%5];latticeArt($('#bell'),val);notify('布尔格 · '+val+' 个元素，共 '+2**val+' 个子集');break
+  let val=surfaceValues[++surfaceIndex%5];latticeArt($('#bell'),val);notify('沿线向上多选一个元素。'+val+' 个元素共有 '+2**val+' 种选法，含空集。');break
  }
  case 'toggle':document.body.classList.toggle(innerWidth<=960?'show-side':'hide-side');break
  case 'collapse':openChapter=0;sidebar();break
  case 'reader':zoom=1;reader(current?.page||readerPage);break
- case 'graph-zoom':{
-  const copy=$('.graph svg').cloneNode(true)
-  copy.querySelectorAll('[data-set]').forEach(n=>['data-set','tabindex','role'].forEach(k=>n.removeAttribute(k)))
-  const svg=copy.outerHTML
-  zoom=1.25
-  pop(`<div class="readbar"><strong>查看图表</strong>${button('out','zoom-out','缩小','bare')+button('in','zoom-in','放大','bare')+closeBtn()}</div><div class="imagewrap chart-zoom">${svg}</div>`,'reader crop')
-  resizeScan();break
- }
 
 
  case 'in':zoom=Math.min(3,zoom+.25);resizeScan();break
@@ -515,8 +591,19 @@ function click(e){
  }
  case 'font':state.large=!state.large;document.body.classList.toggle('large',state.large);persist();break
  case 'random':randomQuiz();break
+ case 'load-case':loadCase();break
+ case 'redo-case':{
+  const previous=b.closest('.warmup')
+  previous.outerHTML=firstStep(previous.dataset.id)
+  jumpTo('warmup');break
+ }
+ case 'advance':{
+  const next=lessons[lessons.indexOf(current)+1]
+  if(!state.learned.includes(current.id))toggle('learned',current.id)
+  goto(next?.url||'#home');break
+ }
  case 'retry':{
-  let q=b.closest('.quiz');q.outerHTML=quiz(byID(q.dataset.ref));break
+  let q=b.closest('.quiz');q.outerHTML=quiz(byID(q.dataset.ref),overlay.open);break
  }
  case 'star':toggle('stars',current.url);$('.handy').outerHTML=handy(current);notify(state.stars.includes(current.url)?'已加入收藏':'已取消收藏');break
  case 'note':note();break
